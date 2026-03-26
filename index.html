@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentence Trainer Prototype</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f7f4ef;
+      color: #2f2a24;
+    }
+    .app {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .panel {
+      background: #fff;
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+      margin-bottom: 18px;
+    }
+    h1, h2, h3 { margin-top: 0; }
+    textarea, select, input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #d7d0c7;
+      font: inherit;
+      background: #fffdf9;
+    }
+    textarea { min-height: 150px; resize: vertical; }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font: inherit;
+      cursor: pointer;
+      background: #d28d65;
+      color: white;
+    }
+    button.secondary {
+      background: #e9e1d8;
+      color: #2f2a24;
+    }
+    button.ghost {
+      background: #f4efe8;
+      color: #2f2a24;
+      border: 1px solid #ddd4c8;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .hint {
+      color: #6a6259;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .cards {
+      display: grid;
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+      border: 1px solid #efe7dc;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #efe7dc;
+      font-size: 0.86rem;
+    }
+    .sentence {
+      font-size: 1.25rem;
+      line-height: 1.5;
+      margin: 10px 0 8px;
+    }
+    .translation {
+      color: #615a52;
+      margin-bottom: 12px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .feedback {
+      background: #faf7f2;
+      border-radius: 14px;
+      padding: 12px;
+      border: 1px solid #ece2d4;
+      margin-top: 10px;
+    }
+    .feedback p { margin: 6px 0; }
+    .small {
+      font-size: 0.92rem;
+      color: #6b6258;
+    }
+    .hidden { display: none; }
+    .status {
+      margin-top: 10px;
+      color: #6b6258;
+      min-height: 22px;
+    }
+    .seek-bar {
+  flex: 1;
+  min-width: 180px;
+}
+
+.translation {
+  color: #615a52;
+  margin-top: 10px;
+}
+.clickable-sentence {
+  cursor: pointer;
+  user-select: none;
+}
+
+.clickable-sentence:hover {
+  text-decoration: underline;
+}
+
+.word {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 1px 2px;
+}
+
+.word:hover {
+  background: #efe7dc;
+}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <h1>Sentence Trainer</h1>
+      <p class="hint">Paste a text, split it into sentences, listen with browser TTS, read each sentence aloud, and get a rough recognition-based score.</p>
+
+      <label for="sourceText"><strong>Input text</strong></label>
+      <textarea id="sourceText" placeholder="Paste your Russian text here...">Привет! Меня зовут Мария. Я люблю кофе. Я часто пью кофе утром.</textarea>
+
+      <div class="row">
+        <div>
+          <label for="sourceLang"><strong>Source language</strong></label>
+          <select id="sourceLang">
+            <option value="ru-RU" selected>Russian</option>
+            <option value="tr-TR">Turkish</option>
+            <option value="zh-CN">Chinese</option>
+            <option value="de-DE">German</option>
+            <option value="en-US">English</option>
+          </select>
+        </div>
+        <div>
+          <label for="targetLang"><strong>Translation language</strong></label>
+          <select id="targetLang">
+            <option value="en" selected>English</option>
+            <option value="ru">Russian</option>
+            <option value="tr">Turkish</option>
+            <option value="de">German</option>
+            <option value="zh">Chinese</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="buildBtn" type="button">Build sentence cards</button>
+        <button id="clearBtn" type="button" class="secondary">Clear</button>
+      </div>
+
+      <p class="status" id="globalStatus"></p>
+      <p class="hint">Translation now uses MyMemory's public translation endpoint. It is fine for prototyping, but for a production app you would usually switch to your own backend or a dedicated translation provider.</p>
+    </div>
+
+    <div id="cards" class="cards"></div>
+  </div>
+
+  <script>
+  const sourceText = document.getElementById('sourceText');
+  const sourceLang = document.getElementById('sourceLang');
+  const targetLang = document.getElementById('targetLang');
+  const buildBtn = document.getElementById('buildBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const cards = document.getElementById('cards');
+  const globalStatus = document.getElementById('globalStatus');
+
+  let currentRecognition = null;
+  let currentUtterance = null;
+  let currentUtteranceText = '';
+  let currentUtteranceLang = '';
+
+  buildBtn.addEventListener('click', buildSentenceCards);
+  clearBtn.addEventListener('click', resetApp);
+
+  sourceLang.addEventListener('change', () => {
+    stopSpeech();
+    stopRecognition();
+    setStatus('Source language changed. Click "Build sentence cards" to rebuild.');
+  });
+
+  targetLang.addEventListener('change', () => {
+    setStatus('Translation language changed. Click "Build sentence cards" or use Translate on a card.');
+  });
+
+  function resetApp() {
+    stopSpeech();
+    stopRecognition();
+    cards.innerHTML = '';
+    sourceText.value = '';
+    setStatus('Cleared.');
+  }
+
+  function setStatus(message) {
+    globalStatus.textContent = message || '';
+  }
+
+  function splitIntoSentences(text) {
+    return text
+      .replace(/\n+/g, ' ')
+      .match(/[^.!?。！？…]+[.!?。！？…]?/g)
+      ?.map(sentence => sentence.trim())
+      .filter(Boolean) || [];
+  }
+
+  function normalizeText(text, lang = '') {
+    let cleaned = text
+      .toLowerCase()
+      .replace(/[.,!?;:«»"'()\[\]{}…。，！？、]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (lang.startsWith('zh')) {
+      cleaned = cleaned
+        .replace(/⼉/g, '儿')
+        .replace(/兒/g, '儿')
+        .replace(/\s+/g, '');
+    }
+
+    return cleaned;
+  }
+
+  //render sentences 
+
+  function renderClickableSentence(sentence, lang) {
+  if (lang.startsWith('zh')) {
+    return [...sentence]
+      .map(char => {
+        if (/\s/.test(char)) return char;
+        return `<span class="word" data-word="${escapeHtml(char)}">${escapeHtml(char)}</span>`;
+      })
+      .join('');
+  }
+
+  return sentence
+    .split(/(\s+)/)
+    .map(part => {
+      if (/^\s+$/.test(part)) return part;
+      return `<span class="word" data-word="${escapeHtml(part)}">${escapeHtml(part)}</span>`;
+    })
+    .join('');
+}
+
+  function compareText(expected, actual, lang) {
+    const normalizedExpected = normalizeText(expected, lang);
+    const normalizedActual = normalizeText(actual, lang);
+
+    if (!normalizedExpected) {
+      return { score: 0, message: 'No target text found.' };
+    }
+
+    let score = 0;
+
+    if (lang.startsWith('zh')) {
+      score = compareByEditDistance(normalizedExpected, normalizedActual);
+    } else {
+      score = compareByWordsInternal(normalizedExpected, normalizedActual);
+    }
+
+    let message = 'Try again. Speak more slowly and clearly.';
+    if (score === 100) message = 'Excellent! The sentence was recognized correctly.';
+    else if (score >= 70) message = 'Good job. Most of the sentence was recognized.';
+    else if (score >= 40) message = 'Almost there. Some words were recognized.';
+
+    return { score, message };
+  }
+
+  function compareByWordsInternal(expected, actual) {
+    const expectedWords = expected.split(' ').filter(Boolean);
+    const actualWords = actual.split(' ').filter(Boolean);
+
+    if (!expectedWords.length) return 0;
+
+    let matches = 0;
+    expectedWords.forEach((word, index) => {
+      if (actualWords[index] === word) matches += 1;
+    });
+
+    return Math.round((matches / expectedWords.length) * 100);
+  }
+
+  function compareByEditDistance(expected, actual) {
+  const distance = levenshteinDistance(expected, actual);
+  const maxLength = Math.max(expected.length, actual.length);
+
+  if (maxLength === 0) return 100;
+
+  const score = Math.round((1 - distance / maxLength) * 100);
+  return Math.max(0, score);
+}
+
+  function levenshteinDistance(a, b) {
+    const rows = a.length + 1;
+    const cols = b.length + 1;
+    const matrix = Array.from({ length: rows }, () => Array(cols).fill(0));
+
+    for (let i = 0; i < rows; i++) {
+      matrix[i][0] = i;
+    }
+
+    for (let j = 0; j < cols; j++) {
+      matrix[0][j] = j;
+    }
+
+    for (let i = 1; i < rows; i++) {
+      for (let j = 1; j < cols; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j] + 1,       // deletion
+          matrix[i][j - 1] + 1,       // insertion
+          matrix[i - 1][j - 1] + cost // substitution
+        );
+      }
+    }
+
+    return matrix[a.length][b.length];
+  }
+
+  function mapSpeechLangToTranslationCode(lang) {
+    const map = {
+      'ru-RU': 'ru',
+      'tr-TR': 'tr',
+      'zh-CN': 'zh-CN',
+      'de-DE': 'de',
+      'en-US': 'en'
+    };
+
+    return map[lang] || 'en';
+  }
+
+  async function translateSentence(text, targetLanguageCode, sourceLanguageCode) {
+    const sourceCode = mapSpeechLangToTranslationCode(sourceLanguageCode);
+    const targetCode = targetLanguageCode;
+
+    try {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(`${sourceCode}|${targetCode}`)}`;
+      const response = await fetch(url);
+      const data = await response.json();
+
+      const translatedText = data?.responseData?.translatedText;
+      if (translatedText) return translatedText;
+
+      return '[translation unavailable]';
+    } catch (error) {
+      return '[translation unavailable]';
+    }
+  }
+
+  function stopRecognition() {
+    if (currentRecognition) {
+      currentRecognition.abort();
+      currentRecognition = null;
+    }
+  }
+
+  function stopSpeech() {
+    speechSynthesis.cancel();
+    currentUtterance = null;
+    currentUtteranceText = '';
+    currentUtteranceLang = '';
+  }
+
+  function playOrPauseSentence(text, lang) {
+    const isSameSentence =
+      currentUtteranceText === text &&
+      currentUtteranceLang === lang;
+
+    if (speechSynthesis.speaking && isSameSentence) {
+      if (speechSynthesis.paused) {
+        speechSynthesis.resume();
+      } else {
+        speechSynthesis.pause();
+      }
+      return;
+    }
+
+    stopSpeech();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang;
+    utterance.rate = 0.9;
+
+    utterance.onstart = () => {
+      currentUtterance = utterance;
+      currentUtteranceText = text;
+      currentUtteranceLang = lang;
+    };
+
+    utterance.onend = () => {
+      currentUtterance = null;
+      currentUtteranceText = '';
+      currentUtteranceLang = '';
+    };
+
+    speechSynthesis.speak(utterance);
+  }
+
+  async function buildSentenceCards() {
+    stopSpeech();
+    stopRecognition();
+
+    const text = sourceText.value.trim();
+    if (!text) {
+      setStatus('Please paste a text first.');
+      return;
+    }
+
+    cards.innerHTML = '';
+
+    const sentences = splitIntoSentences(text);
+    if (!sentences.length) {
+      setStatus('No sentences found.');
+      return;
+    }
+
+    sentences.forEach((sentence, index) => {
+      const card = createSentenceCard({
+        number: index + 1,
+        sentence,
+        lang: sourceLang.value
+      });
+      cards.appendChild(card);
+    });
+
+    setStatus(`Built ${sentences.length} sentence card${sentences.length === 1 ? '' : 's'}.`);
+  }
+
+  function createSentenceCard({ number, sentence, lang }) {
+    const card = document.createElement('section');
+    card.className = 'card';
+
+    card.innerHTML = `
+      <div class="card-head">
+        <h3>Sentence ${number}</h3>
+        <span class="badge">${lang}</span>
+      </div>
+
+      <div class="sentence clickable-sentence" title="Click to hear">
+        ${renderClickableSentence(sentence, lang)}
+      </div>
+
+      <div class="controls">
+        <button type="button" class="play-btn">🔊 Play / Pause</button>
+        <button type="button" class="translate-btn secondary">Translate</button>
+        <button type="button" class="record-btn ghost">🎙 Record</button>
+      </div>
+
+      <div class="translation hidden">
+        <strong>Translation:</strong> <span class="translation-text"></span>
+      </div>
+
+      <div class="feedback hidden">
+        <p><strong>Recognized:</strong> <span class="recognized-text"></span></p>
+        <p><strong>Accuracy:</strong> <span class="score-text"></span></p>
+        <p class="small feedback-message"></p>
+      </div>
+    `;
+
+    const playBtn = card.querySelector('.play-btn');
+    const sentenceEl = card.querySelector('.clickable-sentence');
+    const wordEls = card.querySelectorAll('.word');
+    const translateBtn = card.querySelector('.translate-btn');
+    const translationBox = card.querySelector('.translation');
+    const translationText = card.querySelector('.translation-text');
+    const recordBtn = card.querySelector('.record-btn');
+    const feedback = card.querySelector('.feedback');
+    const recognizedText = card.querySelector('.recognized-text');
+    const scoreText = card.querySelector('.score-text');
+    const feedbackMessage = card.querySelector('.feedback-message');
+
+    playBtn.addEventListener('click', () => {
+      playOrPauseSentence(sentence, lang);
+    });
+
+    sentenceEl.addEventListener('click', () => {
+      playOrPauseSentence(sentence, lang);
+    });
+
+    wordEls.forEach(wordEl => {
+      wordEl.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const word = wordEl.dataset.word;
+        playOrPauseSentence(word, lang);
+      });
+    });
+
+    translateBtn.addEventListener('click', async () => {
+      translationBox.classList.remove('hidden');
+      translationText.textContent = 'Translating...';
+      translateBtn.disabled = true;
+
+      const translated = await translateSentence(sentence, targetLang.value, sourceLang.value);
+      translationText.textContent = translated;
+
+      translateBtn.disabled = false;
+    });
+
+    recordBtn.addEventListener('click', () => {
+      startSpeechRecognition({
+        sentence,
+        lang,
+        feedback,
+        recognizedText,
+        scoreText,
+        feedbackMessage,
+        recordBtn
+      });
+    });
+
+    return card;
+  }
+
+  function startSpeechRecognition({ sentence, lang, feedback, recognizedText, scoreText, feedbackMessage, recordBtn }) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      feedback.classList.remove('hidden');
+      recognizedText.textContent = 'Unavailable';
+      scoreText.textContent = '—';
+      feedbackMessage.textContent = 'Speech recognition is not supported in this browser. Chrome usually works best.';
+      return;
+    }
+
+    stopRecognition();
+    stopSpeech();
+
+    const recognition = new SpeechRecognition();
+    currentRecognition = recognition;
+    recognition.lang = lang;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    feedback.classList.remove('hidden');
+    recognizedText.textContent = 'Listening...';
+    scoreText.textContent = '—';
+    feedbackMessage.textContent = 'Please read the sentence aloud.';
+    recordBtn.disabled = true;
+    recordBtn.textContent = 'Listening...';
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript || '';
+      const result = compareText(sentence, transcript, lang);
+      recognizedText.textContent = transcript;
+      scoreText.textContent = `${result.score}%`;
+      feedbackMessage.textContent = result.message;
+    };
+
+    recognition.onerror = (event) => {
+      recognizedText.textContent = 'Recognition error';
+      scoreText.textContent = '—';
+      feedbackMessage.textContent = `Error: ${event.error}`;
+    };
+
+    recognition.onend = () => {
+      recordBtn.disabled = false;
+      recordBtn.textContent = '🎙 Record';
+      currentRecognition = null;
+    };
+
+    recognition.start();
+  }
+
+  function escapeHtml(text) {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+</script>
+</body>
+</html>
